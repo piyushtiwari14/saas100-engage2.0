@@ -11,6 +11,14 @@
     "./schema": {
       "types": "./src/schema/index.ts",
       "default": "./src/schema/index.ts"
+    },
+    "./secrets": {
+      "types": "./src/secrets.ts",
+      "default": "./src/secrets.ts"
+    },
+    "./billing": {
+      "types": "./src/billing/index.ts",
+      "default": "./src/billing/index.ts"
     }
   },
   "scripts": {

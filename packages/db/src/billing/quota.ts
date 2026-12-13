@@ -3,7 +3,12 @@ import { db, type DbTx } from '../client';
 import { organizationMembers, subscriptions, usageEvents, workspaces } from '../schema';
 
 export type QuotaResource = 'seats' | 'workspaces' | 'ai_credits' | 'whatsapp_messages' | 'storage_bytes';
-export interface QuotaState { used: number; limit: number; allowOverage: boolean }
+export interface QuotaState {
+  used: number;
+  limit: number;
+  allowOverage: boolean;
+  warningThresholdPct?: number;
+}
 export interface QuotaResult { allowed: boolean; warningThresholdReached: boolean; meteredOverage: boolean }
 
 const METERED: ReadonlySet<QuotaResource> = new Set(['whatsapp_messages', 'storage_bytes']);
@@ -19,8 +24,12 @@ export const DEFAULT_LIMITS: Record<QuotaResource, { limit: number; allowOverage
 
 /** Pure policy. Seats/workspaces/ai_credits hard-block; whatsapp/storage may overage if configured. */
 export function evaluateQuotaPolicy(resource: QuotaResource, s: QuotaState, amount: number): QuotaResult {
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new RangeError('requestedAmount must be a non-negative finite number');
+  }
   const projected = s.used + amount;
-  const warningThresholdReached = projected >= s.limit * WARNING_RATIO;
+  const warningPct = s.warningThresholdPct ?? WARNING_RATIO * 100;
+  const warningThresholdReached = projected >= (s.limit * warningPct) / 100;
   if (projected <= s.limit) return { allowed: true, warningThresholdReached, meteredOverage: false };
   if (METERED.has(resource) && s.allowOverage) return { allowed: true, warningThresholdReached: true, meteredOverage: true };
   return { allowed: false, warningThresholdReached: true, meteredOverage: false };

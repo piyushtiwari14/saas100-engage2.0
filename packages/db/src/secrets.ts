@@ -4,9 +4,10 @@ import { db } from './client';
 import { workspaceSecrets } from './schema';
 
 function keyBuf(keyHex: string): Buffer {
-  const k = Buffer.from(keyHex, 'hex');
-  if (k.length !== 32) throw new Error('ENCRYPTION_KEY must be 32 bytes (64 hex chars)');
-  return k;
+  if (!/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+    throw new Error('ENCRYPTION_KEY must be 32 bytes (64 hex chars)');
+  }
+  return Buffer.from(keyHex, 'hex');
 }
 
 /** AES-256-GCM. Output: base64(iv[12] | tag[16] | ciphertext). */
@@ -19,6 +20,9 @@ export function encryptSecret(plaintext: string, keyHex: string): string {
 
 export function decryptSecret(ciphertext: string, keyHex: string): string {
   const raw = Buffer.from(ciphertext, 'base64');
+  if (raw.length < 28) {
+    throw new Error('Invalid ciphertext payload');
+  }
   const d = createDecipheriv('aes-256-gcm', keyBuf(keyHex), raw.subarray(0, 12));
   d.setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8');
@@ -51,7 +55,10 @@ export async function upsertWorkspaceSecret(
       set: { ciphertext, hint, updatedAt: new Date() },
     })
     .returning({ id: workspaceSecrets.id, hint: workspaceSecrets.hint });
-  return row!;
+  if (!row) {
+    throw new Error('Failed to upsert workspace secret');
+  }
+  return row;
 }
 
 /** Safe for API responses: never selects ciphertext. */
