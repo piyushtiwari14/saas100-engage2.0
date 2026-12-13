@@ -15,7 +15,7 @@ tenancy with Stripe plans and BYOK.
 ## Run locally
 ```powershell
 cp .env.example .env            # set AUTH_SECRET and ENCRYPTION_KEY (64 hex chars)
-docker compose up -d            # postgres(pgvector), redis, minio (+ bucket)
+docker compose up -d            # postgres(pgvector), redis, S3-compatible mock (bucket auto-created)
 pnpm install
 pnpm --filter @engage/db db:migrate
 pnpm --filter @engage/db db:seed      # optional demo data

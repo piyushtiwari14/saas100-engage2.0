@@ -1,10 +1,9 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: engage-postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "5433:5432"
     environment:
       POSTGRES_USER: engage
       POSTGRES_PASSWORD: engage_dev_password
@@ -19,10 +18,9 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: engage-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "6380:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -31,33 +29,23 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    container_name: engage-minio
+  # MinIO images are no longer published to public registries; adobe/s3mock is an S3-compatible stand-in for local dev.
+  # Production should use real S3 / R2 (set S3_ENDPOINT accordingly).
+  s3:
+    image: adobe/s3mock:latest
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9090:9090"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin_dev_password
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: engage-media
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
     volumes:
-      - minio_data:/data
+      - s3_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/ >/dev/null 2>&1 || exit 1"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  minio-init:
-    image: minio/mc:latest
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "mc alias set local http://minio:9000 minioadmin minioadmin_dev_password &&
-      mc mb --ignore-existing local/engage-media"
+      retries: 10
 
   # Full stack: docker compose --profile app up --build
   web:
@@ -68,7 +56,7 @@ services:
     environment:
       DATABASE_URL: postgresql://engage:engage_dev_password@postgres:5432/engage
       REDIS_URL: redis://redis:6379
-      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://s3:9090
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -80,7 +68,7 @@ services:
     environment:
       DATABASE_URL: postgresql://engage:engage_dev_password@postgres:5432/engage
       REDIS_URL: redis://redis:6379
-      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://s3:9090
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -88,4 +76,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  s3_data:

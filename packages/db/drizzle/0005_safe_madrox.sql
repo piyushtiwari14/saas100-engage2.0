@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "messages_ws_external_uq" ON "messages" USING btree ("workspace_id","external_id") WHERE "messages"."external_id" is not null;

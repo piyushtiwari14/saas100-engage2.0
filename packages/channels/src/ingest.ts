@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { contacts, conversations, db, messages, resolveOrCreateContact, slaPolicies } from '@engage/db';
 import { publishWorkspaceEvent } from './realtime';
 
@@ -37,6 +37,8 @@ export async function ingestInboundMessage(input: {
   }
 
   const result = await db.transaction(async (tx) => {
+    // Serialize per contact+channel so concurrent webhooks reuse one open conversation instead of each creating one.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${workspaceId}:${contactId}:${channel}`}))`);
     const [open] = await tx
       .select({ id: conversations.id })
       .from(conversations)
@@ -70,7 +72,7 @@ export async function ingestInboundMessage(input: {
       await tx.update(conversations).set({ lastMessageAt: new Date(), status: 'open' }).where(eq(conversations.id, conversationId));
     }
 
-    const [m] = await tx
+    const inserted = await tx
       .insert(messages)
       .values({
         workspaceId,
@@ -81,10 +83,16 @@ export async function ingestInboundMessage(input: {
         body: input.body,
         externalId: input.providerMessageId ?? null,
       })
+      .onConflictDoNothing()
       .returning({ id: messages.id });
-    return { conversationId, messageId: m!.id };
+    if (!inserted[0]) return { conversationId, messageId: '', duplicate: true as const };
+    return { conversationId, messageId: inserted[0].id, duplicate: false as const };
   });
 
-  await publishWorkspaceEvent(workspaceId, { type: 'message.created', payload: { ...result, channel } }).catch(() => {});
-  return { ...result, duplicate: false };
+  if (result.duplicate) {
+    const [m] = await db.select({ id: messages.id }).from(messages).where(and(eq(messages.workspaceId, workspaceId), eq(messages.externalId, input.providerMessageId ?? ''))).limit(1);
+    return { conversationId: result.conversationId, messageId: m?.id ?? '', duplicate: true };
+  }
+  await publishWorkspaceEvent(workspaceId, { type: 'message.created', payload: { conversationId: result.conversationId, messageId: result.messageId, channel } }).catch(() => {});
+  return { conversationId: result.conversationId, messageId: result.messageId, duplicate: false };
 }

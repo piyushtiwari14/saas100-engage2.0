@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, index, uniqueIndex, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { pk, createdAt, updatedAt } from './_shared';
 import { workspaces, users } from './tenancy';
 import { contacts } from './crm';
@@ -54,7 +55,11 @@ export const messages = pgTable(
     externalId: text('external_id'),
     createdAt: createdAt(),
   },
-  (t) => [index('messages_conv_idx').on(t.conversationId, t.createdAt)],
+  (t) => [
+    index('messages_conv_idx').on(t.conversationId, t.createdAt),
+    // Provider redelivery / concurrent webhooks cannot insert the same provider message twice.
+    uniqueIndex('messages_ws_external_uq').on(t.workspaceId, t.externalId).where(sql`${t.externalId} is not null`),
+  ],
 );
 
 export const macros = pgTable('macros', {

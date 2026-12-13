@@ -7,6 +7,6 @@ export default defineConfig({
   dbCredentials: {
     url:
       process.env.DATABASE_URL ??
-      'postgresql://engage:engage_dev_password@localhost:5432/engage',
+      'postgresql://engage:engage_dev_password@localhost:5433/engage',
   },
 });

@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 
-const url = () => process.env.REDIS_URL ?? 'redis://localhost:6379';
+const url = () => process.env.REDIS_URL ?? 'redis://localhost:6380';
 let shared: Redis | undefined;
 
 /** Shared connection for commands/publish. Subscribers must use `newRedis()` (subscribe mode blocks commands). */
