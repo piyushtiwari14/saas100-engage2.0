@@ -66,3 +66,21 @@ export async function createLocalPost(accessToken: string, locationName: string,
   });
   if (!res.ok) throw new Error(`GBP post failed: ${res.status}`);
 }
+
+export interface DiscoveredLocation { resourceName: string; title: string; placeId?: string; lat?: number; lng?: number }
+
+/** Lists locations across the connected Google accounts (Account Management + Business Information APIs). */
+export async function discoverLocations(accessToken: string): Promise<DiscoveredLocation[]> {
+  const h = { Authorization: `Bearer ${accessToken}` };
+  const acc = await fetch('https://mybusinessaccountmanagement.googleapis.com/v1/accounts', { headers: h });
+  if (!acc.ok) throw new Error(`GBP accounts fetch failed: ${acc.status}`);
+  const out: DiscoveredLocation[] = [];
+  for (const a of ((await acc.json()) as { accounts?: Array<{ name: string }> }).accounts ?? []) {
+    const r = await fetch(`https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?readMask=name,title,latlng,metadata&pageSize=100`, { headers: h });
+    if (!r.ok) continue;
+    for (const l of ((await r.json()) as { locations?: any[] }).locations ?? []) {
+      out.push({ resourceName: `${a.name}/${l.name}`, title: l.title, placeId: l.metadata?.placeId, lat: l.latlng?.latitude, lng: l.latlng?.longitude });
+    }
+  }
+  return out;
+}

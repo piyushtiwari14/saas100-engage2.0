@@ -18,6 +18,7 @@ cp .env.example .env            # set AUTH_SECRET and ENCRYPTION_KEY (64 hex cha
 docker compose up -d            # postgres(pgvector), redis, minio (+ bucket)
 pnpm install
 pnpm --filter @engage/db db:migrate
+pnpm --filter @engage/db db:seed      # optional demo data
 pnpm --filter @engage/web dev   # http://localhost:3000
 pnpm --filter @engage/worker dev
 ```
@@ -33,6 +34,8 @@ Everything in containers: `docker compose --profile app up --build`.
 - GBP: save `google/refresh_token`; set `GOOGLE_CLIENT_ID/SECRET`.
 - Stripe: webhook → `/api/webhooks/stripe`; set `STRIPE_PRICE_*`.
 
-## Known limits
-- Tenant isolation is enforced in application code (every query filters by `workspace_id`); `withWorkspaceScope` sets `app.workspace_id` for future Postgres RLS policies, which are not created yet.
-- LLM providers: OpenAI, Anthropic, Gemini (chosen by model name prefix: `claude*`, `gemini*`, else OpenAI). Each knowledge base picks its embedding provider (OpenAI or Gemini, 1536-dim) at creation and keeps it.
+## Notes
+- Tenant isolation: every query filters by `workspace_id`. Migration `0002` also adds Postgres RLS policies keyed on `app.workspace_id` (set by `withWorkspaceScope`). They are inert while the setting is unset; to enforce them, connect as a non-owner role and `FORCE ROW LEVEL SECURITY`.
+- LLM providers: OpenAI, Anthropic, Gemini (by model prefix `claude*`, `gemini*`, else OpenAI). Each knowledge base picks OpenAI or Gemini embeddings (1536-dim) at creation.
+- Stripe: set `STRIPE_METER_*` to the meter event names; the worker reports metered overage hourly.
+- DB tests run on in-process PGlite with the real migrations, so no Docker is needed for `pnpm test`.

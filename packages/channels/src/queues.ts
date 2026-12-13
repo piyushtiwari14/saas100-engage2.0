@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq';
 
-export const QUEUES = { broadcast: 'broadcast', sla: 'sla', gmb: 'gmb-sync', workflow: 'workflow' } as const;
+export const QUEUES = { broadcast: 'broadcast', sla: 'sla', gmb: 'gmb-sync', workflow: 'workflow', billing: 'billing' } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
 /** BullMQ needs maxRetriesPerRequest: null, so pass connection options rather than the shared client. */

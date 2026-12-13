@@ -4,12 +4,13 @@ import { Badge, Button, Card, Input, PageHeader, Select, Textarea } from '@engag
 import { api, useApi } from '@/lib/client';
 
 export default function Gmb() {
-  const ov = useApi<{ locations: any[]; reviews: any[]; posts: any[]; ranks: any[]; rules: any[] }>('/api/gmb/overview');
+  const ov = useApi<{ locations: any[]; reviews: any[]; posts: any[]; ranks: any[]; rules: any[]; comments: any[]; googleConnected: boolean }>('/api/gmb/overview');
   const ap = useApi<{ approvals: any[] }>('/api/gmb/approvals');
   const [msg, setMsg] = useState('');
   const [loc, setLoc] = useState({ name: '', resourceName: '', placeId: '', lat: '', lng: '', keywords: '' });
   const [post, setPost] = useState({ locationId: '', body: '', scheduledAt: '' });
   const [rule, setRule] = useState({ actionType: 'review_reply', maxStarRating: '3' });
+  const [found, setFound] = useState<any[]>([]);
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); setMsg(ok); await Promise.all([ov.reload(), ap.reload()]); } catch (e) { setMsg((e as Error).message); } };
   const decide = (id: string, decision: 'approve' | 'reject') => run(() => api('/api/gmb/approvals', { method: 'POST', json: { id, decision } }), decision === 'approve' ? 'Approved and published' : 'Rejected');
   const latestRank = (locationId: string, keyword: string) => ov.data?.ranks.find((r) => r.locationId === locationId && r.keyword === keyword);
@@ -38,6 +39,8 @@ export default function Gmb() {
               <div key={r.id} className="rounded border border-slate-100 p-2 text-sm">
                 <div className="flex justify-between"><span>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)} {r.reviewerName}</span><Badge tone={r.replyStatus === 'published' ? 'green' : r.replyStatus === 'pending_approval' ? 'amber' : 'slate'}>{r.replyStatus}</Badge></div>
                 <div className="text-slate-600">{r.comment}</div>
+                {ov.data?.comments.filter((c) => c.reviewId === r.id).map((c) => <div key={c.id} className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs">💬 {c.body}</div>)}
+                <button className="mt-1 text-xs text-indigo-600" onClick={() => { const t = prompt('Internal comment'); if (t) void run(() => api('/api/gmb/comments', { method: 'POST', json: { reviewId: r.id, body: t } }), 'Comment added'); }}>Add comment</button>
               </div>
             ))}
             {ov.data?.reviews.length === 0 && <p className="text-sm text-slate-500">No reviews synced yet.</p>}
@@ -51,7 +54,12 @@ export default function Gmb() {
           ))}
           {ov.data?.locations.length === 0 && <p className="text-sm text-slate-500">Add a location to start tracking.</p>}
         </Card>
-        <Card className="space-y-2"><h2 className="font-medium">Add location</h2>
+        <Card className="space-y-2"><h2 className="font-medium">Google connection</h2>
+          <a className="inline-block rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white" href="/api/gmb/connect">Connect Google Business Profile</a>
+          <Button variant="secondary" onClick={() => run(async () => setFound((await api('/api/gmb/discover')).locations), 'Locations loaded')}>Import locations</Button>
+          {found.map((l) => <div key={l.resourceName} className="flex items-center justify-between text-sm"><span>{l.title}</span><Button variant="ghost" onClick={() => run(() => api('/api/gmb/manage', { method: 'POST', json: { kind: 'location', name: l.title, resourceName: l.resourceName, placeId: l.placeId, lat: l.lat, lng: l.lng } }), 'Location added')}>Add</Button></div>)}
+        </Card>
+        <Card className="space-y-2"><h2 className="font-medium">Add location manually</h2>
           <Input placeholder="Name" value={loc.name} onChange={(e) => setLoc({ ...loc, name: e.target.value })} />
           <Input placeholder="accounts/123/locations/456" value={loc.resourceName} onChange={(e) => setLoc({ ...loc, resourceName: e.target.value })} />
           <Input placeholder="Google Place ID" value={loc.placeId} onChange={(e) => setLoc({ ...loc, placeId: e.target.value })} />

@@ -82,3 +82,16 @@ export const gmbRankSnapshots = pgTable('gmb_rank_snapshots', {
   rank: integer('rank'),
   capturedAt: timestamp('captured_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const gmbReviewComments = pgTable(
+  'gmb_review_comments',
+  {
+    id: pk(),
+    workspaceId: ws(),
+    reviewId: uuid('review_id').notNull().references(() => gmbReviews.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('gmb_review_comments_review_idx').on(t.reviewId)],
+);

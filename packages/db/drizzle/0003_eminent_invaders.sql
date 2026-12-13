@@ -1,0 +1,1 @@
+ALTER TABLE "subscriptions" ADD COLUMN "reported_overage" jsonb DEFAULT '{}'::jsonb NOT NULL;

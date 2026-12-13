@@ -22,6 +22,20 @@
       "when": 1797147993170,
       "tag": "0002_rls_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797148151625,
+      "tag": "0003_eminent_invaders",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797148210858,
+      "tag": "0004_daily_matthew_murdock",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { QUEUES, getQueue, redisConnection, type BroadcastJob, type GmbSyncJob, 
 import { processBroadcastBatch } from './jobs/broadcast';
 import { syncWorkspaceGmb } from './jobs/gmb-sync';
 import { scanSlaBreaches } from './jobs/sla-check';
+import { syncStripeUsage } from './jobs/stripe-usage-sync';
 import { runWorkflowJob } from './jobs/workflow-runner';
 
 const connection = redisConnection();
@@ -26,8 +27,10 @@ const workers = [
     { connection, concurrency: 2 },
   ),
   new Worker<WorkflowJob>(QUEUES.workflow, (j) => runWorkflowJob(j.data), { connection, concurrency: 5 }),
+  new Worker(QUEUES.billing, () => syncStripeUsage(), { connection }),
 ];
 
+await getQueue('billing').add('stripe-usage', {}, { repeat: { every: 60 * 60_000 }, removeOnComplete: 10 });
 await getQueue('sla').add('scan', {}, { repeat: { every: 60_000 }, removeOnComplete: 10 });
 await getQueue('gmb-sync').add('tick', { tick: true }, { repeat: { every: 15 * 60_000 }, removeOnComplete: 10 });
 

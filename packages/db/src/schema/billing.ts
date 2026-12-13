@@ -12,6 +12,8 @@ export const subscriptions = pgTable('subscriptions', {
   planTier: text('plan_tier').notNull().default('free'),
   status: text('status').notNull().default('active'),
   limits: jsonb('limits').$type<Record<string, { limit: number; allowOverage: boolean }>>().notNull().default({}),
+  // Overage already reported to Stripe meters: { resource: { period: '2026-12', units: n } }
+  reportedOverage: jsonb('reported_overage').$type<Record<string, { period: string; units: number }>>().notNull().default({}),
   currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
