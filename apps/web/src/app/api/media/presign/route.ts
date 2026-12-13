@@ -1,5 +1,5 @@
 import { assertQuotaAvailable, recordUsageEvent } from '@engage/db';
-import { createPresignedUpload } from '@engage/channels';
+import { createPresignedUpload, notifyQuotaWarning } from '@engage/channels';
 import { workspaceContext } from '@/lib/auth/session';
 import { body, handle, HttpError, json } from '@/lib/http';
 
@@ -14,5 +14,6 @@ export const POST = handle(async (req: Request) => {
   if (!q.allowed) throw new HttpError(402, 'Storage quota reached');
   const res = await createPresignedUpload({ workspaceId, filename, contentType, sizeBytes: sizeBytes! });
   await recordUsageEvent({ orgId, workspaceId, resource: 'storage_bytes', quantity: sizeBytes!, fundingSource: 'platform' });
+  await notifyQuotaWarning(orgId, workspaceId, 'storage_bytes');
   return json({ ...res, warning: q.warningThresholdReached || undefined });
 });

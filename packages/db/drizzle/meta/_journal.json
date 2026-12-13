@@ -15,6 +15,13 @@
       "when": 1797147644461,
       "tag": "0001_loud_eternals",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797147993170,
+      "tag": "0002_rls_policies",
+      "breakpoints": true
     }
   ]
 }

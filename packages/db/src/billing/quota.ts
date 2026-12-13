@@ -91,3 +91,12 @@ export function withQuota<T>(orgId: string, resource: QuotaResource, amount: num
     return fn(tx, q);
   });
 }
+
+/** Current usage vs limit, for warnings/dashboards. */
+export async function getQuotaState(orgId: string, resource: QuotaResource): Promise<QuotaState> {
+  return db.transaction(async (tx) => {
+    const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.organizationId, orgId));
+    const cfg = sub?.limits?.[resource] ?? DEFAULT_LIMITS[resource];
+    return { used: await currentUsage(tx, orgId, resource), limit: cfg.limit, allowOverage: cfg.allowOverage };
+  });
+}

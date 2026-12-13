@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { notifyQuotaWarning } from '@engage/channels';
 import { assertQuotaAvailable, db, getWorkspaceSecretPlaintext, recordUsageEvent, workspaces } from '@engage/db';
 
 export class AiQuotaError extends Error {}
@@ -39,6 +40,7 @@ async function guarded<T>(workspaceId: string, provider: Provider, call: (key: s
   }
   const { out, tokens } = await call(key);
   await recordUsageEvent({ orgId, workspaceId, resource: 'ai_credits', quantity: creditsFor(tokens), fundingSource });
+  if (fundingSource === 'platform') await notifyQuotaWarning(orgId, workspaceId, 'ai_credits');
   return out;
 }
 

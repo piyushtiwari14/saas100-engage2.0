@@ -43,7 +43,7 @@ importers:
         version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(postgres@3.4.11)
+        version: 0.45.4(@electric-sql/pglite@0.3.14)(postgres@3.4.11)
       next:
         specifier: ^16.0.0
         version: 16.5.1(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -54,6 +54,9 @@ importers:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.3.14
+        version: 0.3.14
       '@tailwindcss/postcss':
         specifier: ^4.0.0
         version: 4.3.5
@@ -92,11 +95,14 @@ importers:
         version: 5.81.6
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(postgres@3.4.11)
+        version: 0.45.4(@electric-sql/pglite@0.3.14)(postgres@3.4.11)
       tsx:
         specifier: ^4.19.2
         version: 4.23.16
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.3.14
+        version: 0.3.14
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.8
@@ -109,13 +115,19 @@ importers:
 
   packages/ai:
     dependencies:
+      '@engage/channels':
+        specifier: workspace:*
+        version: link:../channels
       '@engage/db':
         specifier: workspace:*
         version: link:../db
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(postgres@3.4.11)
+        version: 0.45.4(@electric-sql/pglite@0.3.14)(postgres@3.4.11)
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.3.14
+        version: 0.3.14
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.8
@@ -142,11 +154,14 @@ importers:
         version: 5.81.6
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(postgres@3.4.11)
+        version: 0.45.4(@electric-sql/pglite@0.3.14)(postgres@3.4.11)
       ioredis:
         specifier: ^5.4.2
         version: 5.11.1
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.3.14
+        version: 0.3.14
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.8
@@ -161,17 +176,23 @@ importers:
     dependencies:
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(postgres@3.4.11)
+        version: 0.45.4(@electric-sql/pglite@0.3.14)(postgres@3.4.11)
       postgres:
         specifier: ^3.4.5
         version: 3.4.11
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.3.14
+        version: 0.3.14
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.8
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+      tsx:
+        specifier: ^4.19.2
+        version: 4.23.16
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
@@ -294,6 +315,9 @@ packages:
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
+
+  '@electric-sql/pglite@0.3.14':
+    resolution: {integrity: sha512-3DB258dhqdsArOI1fIt7cb9RpUOgcDg5hXWVgVHAeqVQ/qxtFy605QKs4gx6mFq3jWsSPqDN8TgSEsqC3OfV9Q==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -2378,6 +2402,8 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
+  '@electric-sql/pglite@0.3.14': {}
+
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.9.1
@@ -3301,8 +3327,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.4(postgres@3.4.11):
+  drizzle-orm@0.45.4(@electric-sql/pglite@0.3.14)(postgres@3.4.11):
     optionalDependencies:
+      '@electric-sql/pglite': 0.3.14
       postgres: 3.4.11
 
   enhanced-resolve@5.27.2:

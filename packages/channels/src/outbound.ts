@@ -7,6 +7,7 @@ import { sendEmail } from './email';
 import { getGoogleAccessToken, replyToReview } from './gmb';
 import { publishWorkspaceEvent } from './realtime';
 import { sendWhatsAppMessage } from './whatsapp';
+import { notifyQuotaWarning } from './quota-notify';
 
 export class OutboundBlockedError extends Error {}
 
@@ -36,6 +37,7 @@ export async function sendOutboundMessage(input: {
     if (!to) throw new Error('Contact has no WhatsApp number');
     providerId = (await sendWhatsAppMessage(workspaceId, to, body)).providerMessageId;
     await recordUsageEvent({ orgId: ws!.orgId, workspaceId, resource: 'whatsapp_messages', quantity: 1, fundingSource: 'platform' });
+    await notifyQuotaWarning(ws!.orgId, workspaceId, 'whatsapp_messages');
   } else if (conv.channel === 'email') {
     if (!contact.email) throw new Error('Contact has no email');
     providerId = (await sendEmail(workspaceId, contact.email, `Re: ${conv.subject ?? 'Your message'}`, body)).providerMessageId;

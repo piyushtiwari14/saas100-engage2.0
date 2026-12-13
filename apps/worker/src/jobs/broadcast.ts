@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import {
   assertQuotaAvailable, broadcastRecipients, broadcasts, contacts, db, recordUsageEvent, whatsappTemplates, workspaces,
 } from '@engage/db';
-import { enqueueBroadcast, sendWhatsAppTemplate } from '@engage/channels';
+import { enqueueBroadcast, notifyQuotaWarning, sendWhatsAppTemplate } from '@engage/channels';
 
 export function renderTemplateVariables(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n) => vars[n] ?? '');
@@ -55,6 +55,7 @@ export async function processBroadcastBatch(broadcastId: string, batchSize = 50)
     await new Promise((res) => setTimeout(res, META_THROTTLE_MS));
   }
 
+  if (sent) await notifyQuotaWarning(ws.orgId, b.workspaceId, 'whatsapp_messages');
   const [left] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(broadcastRecipients)

@@ -7,11 +7,17 @@ import { api } from '@/lib/client';
 
 const NAV = [
   ['/inbox', 'Inbox'], ['/crm', 'CRM'], ['/broadcasts', 'Broadcasts'], ['/gmb', 'Reputation (GMB)'],
-  ['/ai-studio', 'AI Studio'], ['/help-center', 'Help Center'], ['/settings/billing', 'Billing & BYOK'],
+  ['/ai-studio', 'AI Studio'], ['/help-center', 'Help Center'], ['/settings/members', 'Team'], ['/settings/billing', 'Billing & BYOK'],
 ] as const;
 
 export function Shell({ email, children }: { email: string; children: React.ReactNode }) {
   const path = usePathname();
+  const [warn, setWarn] = useState<string | null>(null);
+  useEffect(() => {
+    const es = new EventSource('/api/events');
+    es.onmessage = (m) => { try { const e = JSON.parse(m.data); if (e.type === 'quota.warning') setWarn(`${e.payload.resource.replace(/_/g, ' ')} is at ${e.payload.threshold}% of your plan limit.`); } catch {} };
+    return () => es.close();
+  }, []);
   const [ws, setWs] = useState<{ workspaces: Array<{ id: string; name: string }>; activeId: string | null } | null>(null);
   useEffect(() => { api('/api/workspaces').then(setWs).catch(() => {}); }, []);
 
@@ -43,7 +49,10 @@ export function Shell({ email, children }: { email: string; children: React.Reac
           <Button variant="ghost" className="mt-1 w-full justify-start" onClick={logout}>Sign out</Button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-6">{children}</main>
+      <main className="min-w-0 flex-1 p-6">
+        {warn && <div role="alert" className="mb-4 flex items-center justify-between rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900"><span>{warn} <Link className="underline" href="/settings/billing">Upgrade</Link></span><button aria-label="Dismiss" onClick={() => setWarn(null)}>✕</button></div>}
+        {children}
+      </main>
     </div>
   );
 }

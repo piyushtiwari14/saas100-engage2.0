@@ -19,6 +19,10 @@
     "./billing": {
       "types": "./src/billing/index.ts",
       "default": "./src/billing/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/pglite.ts",
+      "default": "./src/testing/pglite.ts"
     }
   },
   "scripts": {
@@ -26,15 +30,18 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx src/seed.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
     "@types/node": "^22.10.0",
     "drizzle-kit": "^0.31.11",
+    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }
