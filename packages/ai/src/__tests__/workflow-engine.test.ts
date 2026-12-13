@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { stepWorkflowGraph, nextNodeIdFor, renderVars, findStartNode } from '../workflow-engine';
 import { chunkText } from '../rag';
+import { providerFor } from '../llm';
 
 const graph = {
   nodes: [{ id: 'n1', type: 'llm' }, { id: 'n2', type: 'human_approval' }, { id: 'n3', type: 'send_reply' }],
@@ -45,5 +46,13 @@ describe('chunkText', () => {
   });
   it('returns [] for blank input', () => {
     expect(chunkText('  \n\n ')).toEqual([]);
+  });
+});
+
+describe('providerFor', () => {
+  it('routes by model prefix', () => {
+    expect(providerFor('gemini-2.5-flash')).toBe('gemini');
+    expect(providerFor('claude-haiku-5-5')).toBe('anthropic');
+    expect(providerFor('gpt-4o-mini')).toBe('openai');
   });
 });

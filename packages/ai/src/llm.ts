@@ -3,9 +3,15 @@ import { assertQuotaAvailable, db, getWorkspaceSecretPlaintext, recordUsageEvent
 
 export class AiQuotaError extends Error {}
 
-type Provider = 'openai' | 'anthropic';
-// ponytail: OpenAI + Anthropic only; add Gemini adapter when a workspace needs it.
-export const providerFor = (model: string): Provider => (model.startsWith('claude') ? 'anthropic' : 'openai');
+type Provider = 'openai' | 'anthropic' | 'gemini';
+export const providerFor = (model: string): Provider =>
+  model.startsWith('claude') ? 'anthropic' : model.startsWith('gemini') ? 'gemini' : 'openai';
+
+const PLATFORM_KEY: Record<Provider, string | undefined> = {
+  get openai() { return process.env.OPENAI_API_KEY; },
+  get anthropic() { return process.env.ANTHROPIC_API_KEY; },
+  get gemini() { return process.env.GEMINI_API_KEY; },
+};
 
 async function orgIdOf(workspaceId: string): Promise<string> {
   const [w] = await db.select({ o: workspaces.organizationId }).from(workspaces).where(eq(workspaces.id, workspaceId));
@@ -17,7 +23,7 @@ async function orgIdOf(workspaceId: string): Promise<string> {
 async function resolveKey(workspaceId: string, provider: Provider) {
   const byok = await getWorkspaceSecretPlaintext(workspaceId, provider, 'api_key');
   if (byok) return { key: byok, fundingSource: 'byok' as const };
-  const key = provider === 'openai' ? process.env.OPENAI_API_KEY : process.env.ANTHROPIC_API_KEY;
+  const key = PLATFORM_KEY[provider];
   if (!key) throw new Error(`No ${provider} key configured (set a workspace key or platform key)`);
   return { key, fundingSource: 'platform' as const };
 }
@@ -40,6 +46,20 @@ export function complete(input: { workspaceId: string; model?: string; system?: 
   const model = input.model || 'gpt-4o-mini';
   const provider = providerFor(model);
   return guarded(input.workspaceId, provider, async (key) => {
+    if (provider === 'gemini') {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...(input.system ? { systemInstruction: { parts: [{ text: input.system }] } } : {}),
+          contents: [{ role: 'user', parts: [{ text: input.prompt }] }],
+        }),
+      });
+      if (!res.ok) throw new Error(`Gemini error ${res.status}`);
+      const j: any = await res.json();
+      const text = (j.candidates?.[0]?.content?.parts ?? []).map((x: any) => x.text ?? '').join('');
+      return { out: text, tokens: j.usageMetadata?.totalTokenCount ?? 0 };
+    }
     if (provider === 'anthropic') {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',

@@ -111,7 +111,7 @@ export default function AiStudio() {
       {tab === 'agents' && <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-2"><h2 className="font-medium">New agent</h2>
           <Input placeholder="Name" value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} />
-          <Input placeholder="Model (gpt-4o-mini, claude-haiku-5-5…)" value={a.model} onChange={(e) => setA({ ...a, model: e.target.value })} />
+          <Input placeholder="Model (gpt-4o-mini, claude-haiku-5-5, gemini-2.5-flash…)" value={a.model} onChange={(e) => setA({ ...a, model: e.target.value })} />
           <Textarea rows={5} placeholder="System prompt" value={a.systemPrompt} onChange={(e) => setA({ ...a, systemPrompt: e.target.value })} />
           <Button onClick={() => run(() => api('/api/ai/agents', { method: 'POST', json: a }), 'Agent created')}>Create</Button></Card>
         <Card>{agents.data?.agents.map((x) => <div key={x.id} className="border-b border-slate-100 py-2 text-sm"><b>{x.name}</b> <Badge>{x.model}</Badge><div className="text-xs text-slate-500">id: {x.id}</div></div>)}</Card>
