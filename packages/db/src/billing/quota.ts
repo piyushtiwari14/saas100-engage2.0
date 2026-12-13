@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db, type DbTx } from '../client';
-import { organizationMembers, subscriptions, usageEvents, workspaces } from '../schema';
+import { organizationMembers, organizations, subscriptions, usageEvents, workspaces } from '../schema';
 
 export type QuotaResource = 'seats' | 'workspaces' | 'ai_credits' | 'whatsapp_messages' | 'storage_bytes';
 export interface QuotaState {
@@ -44,24 +44,29 @@ async function currentUsage(tx: DbTx, orgId: string, resource: QuotaResource): P
     const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(workspaces).where(eq(workspaces.organizationId, orgId));
     return r?.n ?? 0;
   }
-  // Platform-funded usage this calendar month; BYOK usage never counts against quota.
+  // Platform-funded usage (monthly for metered credits/messages, cumulative for storage_bytes); BYOK usage never counts against quota.
+  const conditions = [
+    eq(usageEvents.organizationId, orgId),
+    eq(usageEvents.resource, resource),
+    eq(usageEvents.fundingSource, 'platform'),
+  ];
+  if (resource !== 'storage_bytes') {
+    conditions.push(sql`${usageEvents.createdAt} >= date_trunc('month', now())`);
+  }
   const [r] = await tx
     .select({ n: sql<number>`coalesce(sum(${usageEvents.quantity}), 0)::float8` })
     .from(usageEvents)
-    .where(
-      and(
-        eq(usageEvents.organizationId, orgId),
-        eq(usageEvents.resource, resource),
-        eq(usageEvents.fundingSource, 'platform'),
-        sql`${usageEvents.createdAt} >= date_trunc('month', now())`,
-      ),
-    );
+    .where(and(...conditions));
   return r?.n ?? 0;
 }
 
 async function check(tx: DbTx, orgId: string, resource: QuotaResource, amount: number): Promise<QuotaResult> {
   // Row lock serializes concurrent allocations for the same org until tx ends.
   const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.organizationId, orgId)).for('update');
+  if (!sub) {
+    // Lock the parent organization row when no subscription row exists so DEFAULT_LIMITS checks still serialize.
+    await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, orgId)).for('update');
+  }
   const cfg = sub?.limits?.[resource] ?? DEFAULT_LIMITS[resource];
   const used = await currentUsage(tx, orgId, resource);
   return evaluateQuotaPolicy(resource, { used, limit: cfg.limit, allowOverage: cfg.allowOverage }, amount);

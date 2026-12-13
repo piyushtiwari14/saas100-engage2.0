@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { pk, createdAt } from './_shared';
 import { workspaces, users } from './tenancy';
 import { conversations } from './inbox';
@@ -12,6 +12,11 @@ export const gmbLocations = pgTable(
     workspaceId: ws(),
     googleLocationId: text('google_location_id').notNull(),
     name: text('name').notNull(),
+    resourceName: text('resource_name'), // e.g. accounts/123/locations/456
+    placeId: text('place_id'),
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
+    trackedKeywords: jsonb('tracked_keywords').$type<string[]>().notNull().default([]),
     lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
   },
   (t) => [unique().on(t.workspaceId, t.googleLocationId)],
@@ -29,6 +34,7 @@ export const gmbReviews = pgTable(
     rating: smallint('rating').notNull(),
     comment: text('comment'),
     replyText: text('reply_text'),
+    replyStatus: text('reply_status').notNull().default('none'), // none | draft | pending_approval | published
     createdAt: createdAt(),
   },
   (t) => [unique().on(t.workspaceId, t.googleReviewId)],

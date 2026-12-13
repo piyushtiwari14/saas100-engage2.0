@@ -5,3 +5,6 @@ export * from './email';
 export * from './ingest';
 export * from './gmb';
 export * from './rank-provider';
+export * from './queues';
+export * from './outbound';
+export * from './redis';

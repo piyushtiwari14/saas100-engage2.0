@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 import {
   evaluateQuotaPolicy,
   assertQuotaAvailable,
@@ -6,7 +8,8 @@ import {
   QuotaExceededError,
 } from '../billing/quota';
 import { recordUsageEvent } from '../billing/usage';
-import { db } from '../client';
+import { db, type DbTx } from '../client';
+import { organizations, subscriptions, usageEvents, workspaces } from '../schema';
 
 describe('hybrid quota policy', () => {
   afterEach(() => {
@@ -130,6 +133,118 @@ describe('hybrid quota policy', () => {
       resource: 'ai_credits',
       quantity: 25,
       fundingSource: 'byok',
+    });
+  });
+
+  it('locks parent organizations row with FOR UPDATE when subscriptions row is missing', async () => {
+    const subForMock = vi.fn().mockResolvedValue([]);
+    const orgForMock = vi.fn().mockResolvedValue([{ id: 'org-1' }]);
+    const subWhereMock = vi.fn().mockReturnValue({ for: subForMock });
+    const orgWhereMock = vi.fn().mockReturnValue({ for: orgForMock });
+    const countWhereMock = vi.fn().mockResolvedValue([{ n: 1 }]);
+
+    const fromMock = vi.fn((table: unknown) => {
+      if (table === subscriptions) return { where: subWhereMock };
+      if (table === organizations) return { where: orgWhereMock };
+      if (table === workspaces) return { where: countWhereMock };
+      throw new Error('Unexpected table queried');
+    });
+
+    const fakeTx = { select: vi.fn(() => ({ from: fromMock })) } as unknown as DbTx;
+    vi.spyOn(db, 'transaction').mockImplementation(async (callback) => callback(fakeTx));
+
+    const result = await assertQuotaAvailable('org-1', 'workspaces', 1);
+
+    expect(fromMock).toHaveBeenNthCalledWith(1, subscriptions);
+    expect(fromMock).toHaveBeenNthCalledWith(2, organizations);
+    expect(fromMock).toHaveBeenNthCalledWith(3, workspaces);
+    expect(subForMock).toHaveBeenCalledWith('update');
+    expect(orgForMock).toHaveBeenCalledWith('update');
+    // DEFAULT_LIMITS.workspaces.limit === 1, so used=1 + amount=1 is blocked.
+    expect(result).toEqual({
+      allowed: false,
+      warningThresholdReached: true,
+      meteredOverage: false,
+    });
+  });
+
+  it('queries cumulative usage for storage_bytes without monthly cutoff while keeping monthly cutoff for ai_credits', async () => {
+    const dialect = new PgDialect();
+    const capturedWhereSql: string[] = [];
+
+    const setupMock = (resource: 'storage_bytes' | 'ai_credits') => {
+      const forMock = vi.fn().mockResolvedValue([
+        { limits: { [resource]: { limit: 1000, allowOverage: false } } },
+      ]);
+      const subWhereMock = vi.fn().mockReturnValue({ for: forMock });
+      const usageWhereMock = vi.fn((cond: SQL) => {
+        capturedWhereSql.push(dialect.sqlToQuery(cond).sql);
+        return Promise.resolve([{ n: 200 }]);
+      });
+      const fromMock = vi.fn((table: unknown) => {
+        if (table === subscriptions) return { where: subWhereMock };
+        if (table === usageEvents) return { where: usageWhereMock };
+        throw new Error('Unexpected table queried');
+      });
+      const fakeTx = { select: vi.fn(() => ({ from: fromMock })) } as unknown as DbTx;
+      return vi.spyOn(db, 'transaction').mockImplementation(async (callback) => callback(fakeTx));
+    };
+
+    const storageTxSpy = setupMock('storage_bytes');
+    await assertQuotaAvailable('org-1', 'storage_bytes', 100);
+    storageTxSpy.mockRestore();
+
+    const creditsTxSpy = setupMock('ai_credits');
+    await assertQuotaAvailable('org-1', 'ai_credits', 100);
+    creditsTxSpy.mockRestore();
+
+    expect(capturedWhereSql).toHaveLength(2);
+    expect(capturedWhereSql[0]).not.toContain("date_trunc('month', now())");
+    expect(capturedWhereSql[1]).toContain("date_trunc('month', now())");
+  });
+
+  it('recordUsageEvent inserts using caller tx when provided inside withQuota', async () => {
+    const forMock = vi.fn().mockResolvedValue([
+      { limits: { ai_credits: { limit: 1000, allowOverage: false } } },
+    ]);
+    const subWhereMock = vi.fn().mockReturnValue({ for: forMock });
+    const usageWhereMock = vi.fn().mockResolvedValue([{ n: 10 }]);
+    const fromMock = vi.fn((table: unknown) => {
+      if (table === subscriptions) return { where: subWhereMock };
+      if (table === usageEvents) return { where: usageWhereMock };
+      throw new Error('Unexpected table queried');
+    });
+    const txValuesMock = vi.fn().mockResolvedValue(undefined);
+    const txInsertMock = vi.fn().mockReturnValue({ values: txValuesMock });
+    const fakeTx = {
+      select: vi.fn(() => ({ from: fromMock })),
+      insert: txInsertMock,
+    } as unknown as DbTx;
+
+    vi.spyOn(db, 'transaction').mockImplementation(async (callback) => callback(fakeTx));
+    const dbInsertSpy = vi.spyOn(db, 'insert');
+
+    await withQuota('org-1', 'ai_credits', 25, async (tx) => {
+      await recordUsageEvent(
+        {
+          orgId: 'org-1',
+          workspaceId: 'ws-1',
+          resource: 'ai_credits',
+          quantity: 25,
+          fundingSource: 'platform',
+        },
+        tx,
+      );
+    });
+
+    expect(dbInsertSpy).not.toHaveBeenCalled();
+    expect(txInsertMock).toHaveBeenCalledWith(usageEvents);
+    expect(txValuesMock).toHaveBeenCalledWith({
+      organizationId: 'org-1',
+      workspaceId: 'ws-1',
+      resource: 'ai_credits',
+      quantity: 25,
+      fundingSource: 'platform',
     });
   });
 });
