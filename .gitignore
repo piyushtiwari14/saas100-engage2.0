@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build & Cache
+.turbo/
+.next/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Superpowers / Agent tooling
+.superpowers/
+
+# OS & Logs
+.DS_Store
+*.log
+npm-debug.log*
+pnpm-debug.log*
