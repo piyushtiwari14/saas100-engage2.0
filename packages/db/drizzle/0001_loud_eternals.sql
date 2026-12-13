@@ -1,0 +1,1 @@
+ALTER TABLE "knowledge_bases" ADD COLUMN "embedding_provider" text DEFAULT 'openai' NOT NULL;

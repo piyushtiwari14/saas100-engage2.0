@@ -13,7 +13,7 @@ export const GET = handle(async () => {
   return json({ bases, docs });
 });
 
-/** POST {name} creates a base; POST {knowledgeBaseId, title, text} adds + embeds a document. */
+/** POST {name, embeddingProvider?} creates a base; POST {knowledgeBaseId, title, text} adds + embeds a document. */
 export const POST = handle(async (req: Request) => {
   const { workspaceId } = await workspaceContext('write_inbox', 'ws_agent');
   const b = await body<any>(req);
@@ -32,6 +32,7 @@ export const POST = handle(async (req: Request) => {
     }
   }
   if (!b.name?.trim()) throw new HttpError(400, 'name required');
-  const [kb] = await db.insert(knowledgeBases).values({ workspaceId, name: b.name.trim() }).returning();
+  if (b.embeddingProvider && !['openai', 'gemini'].includes(b.embeddingProvider)) throw new HttpError(400, 'embeddingProvider openai|gemini');
+  const [kb] = await db.insert(knowledgeBases).values({ workspaceId, name: b.name.trim(), embeddingProvider: b.embeddingProvider ?? 'openai' }).returning();
   return json({ base: kb }, 201);
 });

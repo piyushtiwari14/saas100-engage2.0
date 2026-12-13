@@ -35,4 +35,4 @@ Everything in containers: `docker compose --profile app up --build`.
 
 ## Known limits
 - Tenant isolation is enforced in application code (every query filters by `workspace_id`); `withWorkspaceScope` sets `app.workspace_id` for future Postgres RLS policies, which are not created yet.
-- LLM providers: OpenAI, Anthropic, Gemini (chosen by model name prefix: `claude*`, `gemini*`, else OpenAI). Embeddings use OpenAI only.
+- LLM providers: OpenAI, Anthropic, Gemini (chosen by model name prefix: `claude*`, `gemini*`, else OpenAI). Each knowledge base picks its embedding provider (OpenAI or Gemini, 1536-dim) at creation and keeps it.

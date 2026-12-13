@@ -8,6 +8,13 @@
       "when": 1797147151768,
       "tag": "0000_melodic_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797147644461,
+      "tag": "0001_loud_eternals",
+      "breakpoints": true
     }
   ]
 }

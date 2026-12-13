@@ -84,8 +84,24 @@ export function complete(input: { workspaceId: string; model?: string; system?: 
   });
 }
 
-export function embed(workspaceId: string, texts: string[]): Promise<number[][]> {
-  return guarded(workspaceId, 'openai', async (key) => {
+export type EmbeddingProvider = 'openai' | 'gemini';
+
+/** Always 1536-dim to match knowledge_chunks.embedding. */
+export function embed(workspaceId: string, texts: string[], provider: EmbeddingProvider = 'openai'): Promise<number[][]> {
+  return guarded(workspaceId, provider, async (key) => {
+    if (provider === 'gemini') {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents', {
+        method: 'POST',
+        headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          requests: texts.map((t) => ({ model: 'models/gemini-embedding-001', content: { parts: [{ text: t }] }, outputDimensionality: 1536 })),
+        }),
+      });
+      if (!res.ok) throw new Error(`Gemini embeddings error ${res.status}`);
+      const j: any = await res.json();
+      // Gemini returns no token usage for embeddings; estimate from characters.
+      return { out: (j.embeddings as Array<{ values: number[] }>).map((e) => e.values), tokens: Math.ceil(texts.join('').length / 4) };
+    }
     const res = await fetch('https://api.openai.com/v1/embeddings', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },

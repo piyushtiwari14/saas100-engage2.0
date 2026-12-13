@@ -61,6 +61,8 @@ export const knowledgeBases = pgTable('knowledge_bases', {
   id: pk(),
   workspaceId: ws(),
   name: text('name').notNull(),
+  // Fixed at creation: vectors from different providers must not be mixed in one base.
+  embeddingProvider: text('embedding_provider').notNull().default('openai'), // openai | gemini
   createdAt: createdAt(),
 });
 

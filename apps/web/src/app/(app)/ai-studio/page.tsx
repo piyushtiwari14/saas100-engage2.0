@@ -83,7 +83,7 @@ export default function AiStudio() {
   const runs = useApi<{ runs: any[] }>('/api/ai/runs');
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
   const [a, setA] = useState({ name: '', systemPrompt: '', model: 'gpt-4o-mini' });
-  const [k, setK] = useState({ name: '', knowledgeBaseId: '', title: '', text: '' });
+  const [k, setK] = useState({ embeddingProvider: 'openai', name: '', knowledgeBaseId: '', title: '', text: '' });
   const [t, setT] = useState({ name: '', kind: 'webhook', url: '', description: '' });
   const [msg, setMsg] = useState('');
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); setMsg(ok); await Promise.all([wfs.reload(), agents.reload(), kn.reload(), tools.reload(), runs.reload()]); } catch (e) { setMsg((e as Error).message); } };
@@ -120,13 +120,14 @@ export default function AiStudio() {
       {tab === 'knowledge' && <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-2"><h2 className="font-medium">New knowledge base</h2>
           <Input placeholder="Name" value={k.name} onChange={(e) => setK({ ...k, name: e.target.value })} />
-          <Button onClick={() => run(() => api('/api/ai/knowledge', { method: 'POST', json: { name: k.name } }), 'Knowledge base created')}>Create</Button>
+          <Select value={k.embeddingProvider} onChange={(e) => setK({ ...k, embeddingProvider: e.target.value })} aria-label="Embedding provider"><option value="openai">Embeddings: OpenAI</option><option value="gemini">Embeddings: Gemini</option></Select>
+          <Button onClick={() => run(() => api('/api/ai/knowledge', { method: 'POST', json: { name: k.name, embeddingProvider: k.embeddingProvider } }), 'Knowledge base created')}>Create</Button>
           <h2 className="pt-2 font-medium">Add document</h2>
           <Select value={k.knowledgeBaseId} onChange={(e) => setK({ ...k, knowledgeBaseId: e.target.value })} aria-label="Knowledge base"><option value="">Knowledge base…</option>{kn.data?.bases.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
           <Input placeholder="Title" value={k.title} onChange={(e) => setK({ ...k, title: e.target.value })} />
           <Textarea rows={6} placeholder="Paste text to embed" value={k.text} onChange={(e) => setK({ ...k, text: e.target.value })} />
           <Button onClick={() => run(async () => { const r = await api('/api/ai/knowledge', { method: 'POST', json: { knowledgeBaseId: k.knowledgeBaseId, title: k.title, text: k.text } }); setMsg(`Indexed ${r.chunks} chunks`); }, '')}>Index</Button></Card>
-        <Card>{kn.data?.bases.map((b) => <div key={b.id} className="border-b border-slate-100 py-2 text-sm"><b>{b.name}</b> <span className="text-xs text-slate-500">{kn.data!.docs.filter((d) => d.knowledgeBaseId === b.id).length} docs · id {b.id}</span></div>)}</Card>
+        <Card>{kn.data?.bases.map((b) => <div key={b.id} className="border-b border-slate-100 py-2 text-sm"><b>{b.name}</b> <Badge>{b.embeddingProvider}</Badge> <span className="text-xs text-slate-500">{kn.data!.docs.filter((d) => d.knowledgeBaseId === b.id).length} docs · id {b.id}</span></div>)}</Card>
       </div>}
 
       {tab === 'tools' && <div className="grid gap-4 md:grid-cols-2">
